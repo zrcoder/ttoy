@@ -1,6 +1,6 @@
 module github.com/zrcoder/ttoy
 
-go 1.27.3
+go 1.27.4
 
 tool (
 	github.com/egoist/mygo/cmd/mygo
@@ -12,7 +12,7 @@ require (
 	github.com/ELY-Open-Source/CrychicUI v0.0.0-20261110123803-1c55e6a884bb
 	github.com/common-nighthawk/go-figure v0.0.0-20210622060536-734e95fb86be
 	github.com/egoist/mygo v0.10.0
-	github.com/goplus/ixgo v1.2.8
+	github.com/goplus/ixgo v1.2.9
 	go.yaml.in/yaml/v4 v4.0.0
 )
 

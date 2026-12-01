@@ -25,6 +25,7 @@ const (
 	KeyEncode   = "codec"
 	KeyGenerate = "gen"
 	KeyDiff     = "diff"
+	KeyJSON     = "json"
 	KeyIce      = "icemagic"
 	KeyBall     = "ballsort"
 	KeyHanoi    = "hanoi"
@@ -41,6 +42,7 @@ type Ttoy struct {
 	format   *view.Format
 	generate *view.Generate
 	diff     *view.Diff
+	json     *view.JSONViewer
 	ballSort *view.BallSort
 	hanoi    *view.Hanoi
 	iceMagic *view.IceMagic
@@ -56,6 +58,7 @@ func New() *Ttoy {
 		format:       view.NewFormat(),
 		generate:     view.NewGenerate(),
 		diff:         view.NewDiff(),
+		json:         view.NewJSONViewer(),
 		ballSort:     view.NewBallSort(),
 		hanoi:        view.NewHanoi(),
 		iceMagic:     view.NewIceMagic(assertsFS),
@@ -85,6 +88,7 @@ func (t *Ttoy) nav(c *ui.Context) {
 				sidebarItem(c, KeyEncode, icon.Must("refresh-ccw"), "Encode")
 				sidebarItem(c, KeyGenerate, icon.Must("sparkles"), "Generate")
 				sidebarItem(c, KeyDiff, icon.Must("database-zap"), "Diff")
+				sidebarItem(c, KeyJSON, icon.Must("braces"), "JSON")
 			})
 			ui.SidebarSection(c, "Games", nil, func() {
 				sidebarItem(c, KeyIce, icon.Must("snowflake"), "IceMagic")
@@ -138,6 +142,8 @@ func (t *Ttoy) content(c *ui.Context) {
 			t.generate.View(c)
 		case KeyDiff:
 			t.diff.View(c)
+		case KeyJSON:
+			t.json.View(c)
 		case KeyIce:
 			t.iceMagic.View(c)
 		case KeyBall:

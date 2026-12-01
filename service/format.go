@@ -60,6 +60,12 @@ func (f *Format) Json(data string) (string, error) {
 	return buf.String(), err
 }
 
+func (f *Format) Minify(data string) (string, error) {
+	buf := bytes.NewBuffer(nil)
+	err := json.Compact(buf, []byte(data))
+	return buf.String(), err
+}
+
 func (f *Format) Toml(data string) (string, error) {
 	var obj any
 	err := toml.Unmarshal([]byte(data), &obj)
