@@ -42,8 +42,8 @@ func newDiffTab(lang *editor.Language, sortable bool) *diffTab {
 			Editable: true,
 			Inline:   editor.DiffInlineChar,
 		},
-		oldEd:      &editor.State{Buffer: oldBuf},
-		newEd:      &editor.State{Buffer: newBuf},
+		oldEd:      &editor.State{Buffer: oldBuf, Indent: editor.IndentDetect},
+		newEd:      &editor.State{Buffer: newBuf, Indent: editor.IndentDetect},
 		mode:       modeEdit,
 		lastMode:   modeEdit,
 		diffSplite: true,
@@ -55,15 +55,11 @@ func newDiffTab(lang *editor.Language, sortable bool) *diffTab {
 }
 
 func (t *diffTab) View(c *ui.Context) {
-	var sortErr string
 	if t.svc != nil && t.mode == modeDiff && t.lastMode == modeEdit {
 		if err := t.sort(); err != nil {
 			t.mode = modeEdit
-			sortErr = err.Error()
+			c.Toast(err.Error())
 		}
-	}
-	if sortErr != "" {
-		Toast(c, sortErr, func() {})
 	}
 
 	t.lastMode = t.mode

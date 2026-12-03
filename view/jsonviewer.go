@@ -46,7 +46,7 @@ type JSONViewer struct {
 
 func NewJSONViewer() *JSONViewer {
 	v := &JSONViewer{
-		buf: &editor.State{Buffer: editor.NewBuffer(jsonSample)},
+		buf: &editor.State{Buffer: editor.NewBuffer(jsonSample), Indent: editor.IndentDetect},
 		svc: &service.Format{},
 	}
 	v.buf.Buffer.SetLanguage(editor.LanguageNamed("json"))

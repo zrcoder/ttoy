@@ -13,8 +13,6 @@ import (
 type DualEditor struct {
 	leftBuf       *editor.State
 	rightBuf      *editor.State
-	leftLang      string
-	rightLang     string
 	leftReadOnly  bool
 	rightReadOnly bool
 	leftFn        func(string) (string, error)
@@ -23,15 +21,12 @@ type DualEditor struct {
 
 func NewDualEditor(leftLang, rightLang string) *DualEditor {
 	d := &DualEditor{
-		leftBuf:       &editor.State{Buffer: editor.NewBuffer("")},
-		rightBuf:      &editor.State{Buffer: editor.NewBuffer("")},
-		leftLang:      leftLang,
-		rightLang:     rightLang,
-		leftReadOnly:  false,
+		leftBuf:       &editor.State{Buffer: editor.NewBuffer(""), Indent: editor.IndentDetect},
+		rightBuf:      &editor.State{Buffer: editor.NewBuffer(""), Indent: editor.IndentDetect},
 		rightReadOnly: true,
 	}
-	d.leftBuf.Buffer.SetLanguage(editor.LanguageNamed(d.leftLang))
-	d.rightBuf.Buffer.SetLanguage(editor.LanguageNamed(d.rightLang))
+	d.leftBuf.Buffer.SetLanguage(editor.LanguageNamed(leftLang))
+	d.rightBuf.Buffer.SetLanguage(editor.LanguageNamed(rightLang))
 	return d
 }
 
@@ -59,7 +54,7 @@ func (d *DualEditor) View(c *ui.Context) {
 				if button.IconButton(c, "left-right", "arrow-right").Radius(999).Clicked() {
 					res, err := d.leftFn(d.Left())
 					if err != nil {
-						Toast(c, err.Error(), func() {})
+						c.Toast(err.Error())
 						return
 					}
 					d.SetRight(res)
@@ -70,7 +65,7 @@ func (d *DualEditor) View(c *ui.Context) {
 				if button.IconButton(c, "right-left", "arrow-left").Radius(999).Clicked() {
 					res, err := d.rightFn(d.Right())
 					if err != nil {
-						Toast(c, err.Error(), func() {})
+						c.Toast(err.Error())
 						return
 					}
 					d.SetLeft(res)

@@ -23,7 +23,6 @@ type Hanoi struct {
 	diskColors  []ui.Color
 
 	codeBuf *editor.State
-	runErr  string
 
 	timeline hanoiTimeline
 
@@ -49,7 +48,7 @@ func NewHanoi() *Hanoi {
 	for i := range p.levelLabels {
 		p.levelLabels[i] = levels[i].Label
 	}
-	p.codeBuf = &editor.State{Buffer: editor.NewBuffer("")}
+	p.codeBuf = &editor.State{Buffer: editor.NewBuffer(""), Indent: editor.IndentDetect}
 	p.codeBuf.Buffer.SetLanguage(editor.LanguageNamed("go"))
 	p.setInitCode()
 	hanoi.Bind(p.game)
@@ -128,10 +127,6 @@ func (p *Hanoi) View(c *ui.Context) {
 			editor.View(c, p.codeBuf).Fill().Focus()
 		})
 	})
-
-	if p.runErr != "" {
-		Toast(c, p.runErr, func() { p.runErr = "" })
-	}
 }
 
 func (p *Hanoi) setInitCode() {
@@ -223,9 +218,8 @@ func (p *Hanoi) resetView() {
 func (p *Hanoi) runCode(c *ui.Context) {
 	p.game.Reset()
 	p.resetView()
-	p.runErr = ""
 	if err := xgo.RunCode(p.codeBuf.Buffer.String()); err != nil {
-		p.runErr = err.Error()
+		c.Toast(err.Error())
 	}
 	c.Invalidate()
 }
