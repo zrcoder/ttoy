@@ -1,8 +1,7 @@
 package view
 
 import (
-	"github.com/ELY-Open-Source/CrychicUI/button"
-	"github.com/ELY-Open-Source/CrychicUI/code"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -39,42 +38,42 @@ func (d *DualEditor) SetRight(s string)                                   { d.ri
 func (d *DualEditor) Left() string                                        { return d.leftBuf.Buffer.String() }
 func (d *DualEditor) Right() string                                       { return d.rightBuf.Buffer.String() }
 
-func (d *DualEditor) View(c *ui.Context) {
-	ui.Row(c).Fill().Margin(18, 0).Children(func() {
-
+func (d *DualEditor) View() {
+	c := ui.Current()
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Margin(18, 0)).Children(func() {
 		d.leftBuf.ReadOnly = d.leftReadOnly
 		d.rightBuf.ReadOnly = d.rightReadOnly
 
-		code.CodeEditor(c, d.leftBuf, code.CodeEditorOptions{}).Fill()
+		editor.View(d.leftBuf).Style(s.Width(s.Fill), s.Height(s.Fill))
 
-		ui.Spacer(c).Width(18)
+		ui.Spacer().Style(s.Width(18))
 
-		ui.Column(c).AlignItems(ui.Center).Children(func() {
+		ui.Column().Style(s.Align(s.Center)).Children(func() {
 			if d.leftFn != nil {
-				if button.IconButton(c, "left-right", "arrow-right").Radius(999).Clicked() {
+				iconBtn("arrow-right", "To right", func() {
 					res, err := d.leftFn(d.Left())
 					if err != nil {
 						c.Toast(err.Error())
 						return
 					}
 					d.SetRight(res)
-				}
+				})
 			}
-			ui.Spacer(c).Height(18)
+			ui.Spacer().Style(s.Height(18))
 			if d.rightFn != nil {
-				if button.IconButton(c, "right-left", "arrow-left").Radius(999).Clicked() {
+				iconBtn("arrow-left", "To left", func() {
 					res, err := d.rightFn(d.Right())
 					if err != nil {
 						c.Toast(err.Error())
 						return
 					}
 					d.SetLeft(res)
-				}
+				})
 			}
 		})
 
-		ui.Spacer(c).Width(18)
+		ui.Spacer().Style(s.Width(18))
 
-		code.CodeEditor(c, d.rightBuf, code.CodeEditorOptions{}).Fill()
+		editor.View(d.rightBuf).Style(s.Width(s.Fill), s.Height(s.Fill))
 	})
 }

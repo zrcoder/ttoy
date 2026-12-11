@@ -13,6 +13,7 @@ func main() {
 	log.SetFlags(log.Lshortfile)
 
 	mygo.App.WhenReady(func() {
+		app.themeDark.Set(mygo.Theme.IsDark())
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:   "TToy",
 			Width:   1400,

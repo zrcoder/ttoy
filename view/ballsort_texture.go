@@ -4,7 +4,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 const (
@@ -15,13 +15,13 @@ const (
 
 // ballTexture patterns the palette's exact black or white ball, which
 // its bare color may otherwise match the background.
-func ballTexture(base ui.Color) *image.NRGBA {
+func ballTexture(base s.Color) *image.NRGBA {
 	if ballShade(base) < 0.2 {
-		return ballPattern(base, ui.RGB(236, 239, 244), func(x, y float64) bool {
+		return ballPattern(base, s.RGB(236, 239, 244), func(x, y float64) bool {
 			return ballCell((x+y)/math.Sqrt2, ballPeriod) < 3.5
 		})
 	}
-	return ballPattern(base, ui.RGB(90, 99, 112), func(x, y float64) bool {
+	return ballPattern(base, s.RGB(90, 99, 112), func(x, y float64) bool {
 		dx, dy := ballCell(x, ballPeriod)-4.5, ballCell(y, ballPeriod)-4.5
 		return dx*dx+dy*dy < 8.4 // a dot of radius 2.9
 	})
@@ -33,14 +33,14 @@ func ballCell(x, period float64) float64 {
 }
 
 // ballShade reports a color's perceived luminance, 0 to 1.
-func ballShade(c ui.Color) float64 {
+func ballShade(c s.Color) float64 {
 	return (0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)) / 255
 }
 
 // ballPattern renders base/accent by pattern, antialiased with ballSAA²
 // jittered subpixel samples per pixel. Per-channel averages stay straight
 // colors, so NRGBA rather than a premultiplied RGBA.
-func ballPattern(base, accent ui.Color, pattern func(x, y float64) bool) *image.NRGBA {
+func ballPattern(base, accent s.Color, pattern func(x, y float64) bool) *image.NRGBA {
 	n := int(ballSize)
 	hf := ballSize / 2
 	img := image.NewNRGBA(image.Rect(0, 0, n, n))

@@ -3,45 +3,47 @@ package view
 import (
 	"fmt"
 
-	"github.com/ELY-Open-Source/CrychicUI/button"
-	"github.com/ELY-Open-Source/CrychicUI/choice"
-	"github.com/ELY-Open-Source/CrychicUI/sound"
-	"github.com/ELY-Open-Source/CrychicUI/typography"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/zrcoder/ttoy/game/hanoi"
 	"github.com/zrcoder/ttoy/game/hanoi/xgo"
+	"github.com/zrcoder/ttoy/internal/sound"
 )
 
-// Hanoi renders a playable Towers of Hanoi puzzle.
 type Hanoi struct {
-	game             *hanoi.Game
-	solvedDialogOpen bool
+	game   *hanoi.Game
+	solved *ui.Signal[bool]
+	rev    *ui.Signal[int]
 
-	level       int
+	level       *ui.Signal[int]
 	levelLabels []string
-	diskColors  []ui.Color
+	diskColors  []s.Color
 
 	codeBuf *editor.State
 
 	timeline hanoiTimeline
 
-	lastFrameIdx int // highest frame whose sound fired; -1 = none shown
+	lastFrameIdx int
 	lastBoard    board
 	solvedShown  bool
 }
 
 func NewHanoi() *Hanoi {
-	p := new(Hanoi)
-	p.game = hanoi.New()
-	p.level = p.game.LevelIndex()
-	p.diskColors = []ui.Color{
-		{R: 255, G: 0, B: 0, A: 255},
-		{R: 0, G: 128, B: 0, A: 255},
-		{R: 0, G: 0, B: 255, A: 255},
-		{R: 255, G: 255, B: 0, A: 255},
-		{R: 165, G: 42, B: 42, A: 255},
-		{R: 255, G: 192, B: 203, A: 255},
+	p := &Hanoi{
+		game:   hanoi.New(),
+		solved: ui.NewSignal(false),
+		rev:    ui.NewSignal(0),
+		level:  ui.NewSignal(0),
+	}
+	p.level.Set(p.game.LevelIndex())
+	p.diskColors = []s.Color{
+		s.RGBA(255, 0, 0, 255),
+		s.RGBA(0, 128, 0, 255),
+		s.RGBA(0, 0, 255, 255),
+		s.RGBA(255, 255, 0, 255),
+		s.RGBA(165, 42, 42, 255),
+		s.RGBA(255, 192, 203, 255),
 	}
 	levels := p.game.Levels()
 	p.levelLabels = make([]string, len(levels))
@@ -57,7 +59,42 @@ func NewHanoi() *Hanoi {
 	return p
 }
 
-func (p *Hanoi) View(c *ui.Context) {
+func (p *Hanoi) bump() { p.rev.Set(p.rev.Peek() + 1) }
+
+func (p *Hanoi) View() {
+	{
+		first := true
+		ui.Watch(p.solved.Get, func(v, _ bool) {
+			if first {
+				first = false
+				return
+			}
+			if !v {
+				sound.Play(sound.Close)
+			}
+		})
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Row().Style(s.Height(44)).Children(func() {
+			ui.Text("Hanoi").Style(s.FontSize(20), s.FontWeight(700))
+		})
+		ui.Dynamic(func() {
+			p.rev.Get()
+			p.render()
+		})
+	})
+
+	ui.Show(p.solved.Get, func() {
+		ui.Dialog(p.solved, func(panel ui.Element) {
+			panel.Children(func() {
+				ui.Text("Solved!").Style(s.FontSize(18), s.FontWeight(700), s.TextColor(s.Palette.Success))
+			})
+		})
+	})
+}
+
+func (p *Hanoi) render() {
+	c := ui.Current()
 	board, nextAt, playing, idx := p.timeline.present(c.Now(), p.game)
 	if idx < 0 {
 		board = snapshotBoard(p.game)
@@ -71,61 +108,51 @@ func (p *Hanoi) View(c *ui.Context) {
 	}
 	if playing {
 		if d := nextAt.Sub(c.Now()); d > 0 {
-			c.After(d)
+			ui.Current().After(d, p.bump)
 		} else {
-			c.AnimationFrame()
+			ui.Current().After(0, p.bump)
 		}
 	}
 
-	if p.solvedDialogOpen {
-		ui.Modal(c, &p.solvedDialogOpen, func() {
-			ui.Text(c, "Solved!").FontSize(18).FontWeight(700).TextColor(c.Theme().Success)
-		})
-	}
-
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Height(44).Children(func() {
-			ui.Text(c, "Hanoi").FontSize(20).FontWeight(700)
-		})
-		ui.Column(c).Fill().AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Children(func() {
-				choice.Segments(c, "Levels", p.levelLabels, &p.level).OnChange(func() {
-					p.game.SelectLevel(p.level)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
+			{
+				first := true
+				ui.Watch(p.level.Get, func(v, _ int) {
+					if first {
+						first = false
+						return
+					}
+					sound.Play(sound.Select)
+					p.game.SelectLevel(v)
 					p.setInitCode()
 					p.resetView()
+					p.bump()
 				})
-				button.Solid(c, "Reset").Margin(0, 18).OnClick(func() {
-					p.game.Reset()
-					p.resetView()
-					c.Invalidate()
-				})
+			}
+			ui.Segmented(p.level, p.levelLabels...)
+			solidBtn("Reset", func() {
+				p.game.Reset()
+				p.resetView()
+				p.bump()
 			})
-			state := fmt.Sprintf("Steps: %d, Minimum: %d", board.steps, p.game.MinSteps())
-			ui.Text(c, state).TextColor(c.Theme().TextMuted).Margin(18, 0, 0, 0)
-			ui.Column(c).FillWidth().Margin(10, 0).AlignItems(ui.Center).Children(func() {
-				ui.Row(c).Children(func() {
-					for i := range 3 {
-						p.PileView(c, board, i)
-					}
-				})
-			})
-			ui.Row(c).Gap(10).Children(func() {
-				if button.Solid(c, "▶︎").Clicked() {
-					p.runCode(c)
-				}
-
-				keysMatched := c.Shortcut(ui.Ctrl, ui.KeyR)
-				ui.Column(c).FillHeight().Children(func() {
-					ui.Spacer(c)
-					typography.Kbd(c, "Ctrl+R", keysMatched)
-				})
-				if keysMatched {
-					p.runCode(c)
-				}
-			})
-
-			editor.View(c, p.codeBuf).Fill().Focus()
 		})
+		state := fmt.Sprintf("Steps: %d, Minimum: %d", board.steps, p.game.MinSteps())
+		ui.Text(state).Style(s.TextColor(s.Palette.TextMuted), s.Margin(18, 0, 0, 0))
+		ui.Column().Style(s.Width(s.Fill), s.Margin(10, 0), s.Align(s.Center)).Children(func() {
+			ui.Row().Children(func() {
+				for i := range 3 {
+					p.PileView(board, i)
+				}
+			})
+		})
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			solidBtn("Run", func() { p.runCode() })
+			ui.Shortcut(ui.Ctrl, ui.KeyR, func() { p.runCode() })
+			ui.Text("Ctrl+R").Style(s.TextColor(s.Palette.TextMuted), s.FontSize(12))
+		})
+
+		editor.View(p.codeBuf).Style(s.Width(s.Fill), s.Height(s.Fill))
 	})
 }
 
@@ -135,53 +162,52 @@ func (p *Hanoi) setInitCode() {
 	p.codeBuf.GoTo(editor.Pos{Line: curLevel.InitCodeLine, Col: 999})
 }
 
-func (p *Hanoi) PileView(c *ui.Context, board board, index int) {
-	ui.Column(c).AlignItems(ui.Center).Children(func() {
+func (p *Hanoi) PileView(board board, index int) {
+	ui.Column().Style(s.Align(s.Center)).Children(func() {
 		if board.shiftFrom == index && board.shiftDisk >= 0 {
-			p.diskView(c, board.shiftDisk)
+			p.diskView(board.shiftDisk)
 		} else {
-			ui.Row(c).Height(20)
+			ui.Row().Style(s.Height(20))
 		}
 
 		disks := board.piles[index]
-		col := ui.Column(c).Width(180).AlignItems(ui.Center).Margin(18).Children(func() {
-			ui.Column(c).Width(110).Height(130).AlignItems(ui.Center).Children(func() {
-				ui.Spacer(c)
+		col := ui.Column().Style(s.Width(180), s.Align(s.Center), s.Margin(18)).Children(func() {
+			ui.Column().Style(s.Width(110), s.Height(130), s.Align(s.Center)).Children(func() {
+				ui.Spacer()
 				maxDisks := p.game.CurrentLevel().Disks
 				for j := range maxDisks {
 					idx := maxDisks - 1 - j
 					if idx < len(disks) {
-						ui.Row(c).Height(24).Children(func() {
-							p.diskView(c, disks[idx])
+						ui.Row().Style(s.Height(24)).Children(func() {
+							p.diskView(disks[idx])
 						})
 					}
 				}
 			})
-			ui.Row(c).Height(24).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, string(rune('A'+index))).FontSize(14).FontWeight(700).TextColor(c.Theme().Text)
+			ui.Row().Style(s.Height(24), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text(string(rune('A'+index))).Style(s.FontSize(14), s.FontWeight(700), s.TextColor(s.Palette.Text))
 			})
 		})
 
-		if col.Clicked() {
-			p.onPileClick(c, index)
-		}
-		col.Border(2, c.Theme().Border).Radius(10)
+		col.OnClick(func() { p.onPileClick(index) })
+		bs := s.Solid
 		if index < 2 {
-			col.BorderStyle(ui.BorderDashed)
+			bs = s.Dashed
 		}
+		col.Style(s.BorderWidth(2), s.BorderColor(s.Palette.Border), s.Radius(10), s.BorderStyle(bs))
 	})
 }
 
-func (p *Hanoi) diskView(c *ui.Context, diskID int) {
+func (p *Hanoi) diskView(diskID int) {
 	w := float32(diskID*20) + 40
 	color := p.diskColors[diskID%len(p.diskColors)]
-	ui.Column(c).Width(w).Height(20).Radius(4).Background(color)
+	ui.Column().Style(s.Width(w), s.Height(20), s.Radius(4), s.Background(color))
 }
 
-func (p *Hanoi) onPileClick(c *ui.Context, i int) {
+func (p *Hanoi) onPileClick(i int) {
 	p.timeline.ensureBase(p.game)
 	_ = p.game.SelectPileByIndex(i)
-	c.Invalidate()
+	p.bump()
 }
 
 func (p *Hanoi) onMove() {
@@ -193,14 +219,14 @@ func (p *Hanoi) onFrameTransition(prev, cur board) {
 	case prev.shiftDisk < 0 && cur.shiftDisk >= 0:
 		sound.Play(sound.Select)
 	case prev.shiftDisk >= 0 && cur.shiftDisk < 0:
-		sound.Play(sound.Pop)
+		sound.Play(sound.Tap)
 		if !p.solvedShown && p.isBoardSolved(cur) {
 			sound.Play(sound.Success)
-			p.solvedDialogOpen = true
 			p.solvedShown = true
+			ui.Current().Post(func() { p.solved.Set(true) })
 		}
 	default:
-		sound.Play(sound.Tick)
+		sound.Play(sound.Tap)
 	}
 }
 
@@ -212,14 +238,15 @@ func (p *Hanoi) resetView() {
 	p.timeline.reset(snapshotBoard(p.game))
 	p.lastFrameIdx = -1
 	p.solvedShown = false
-	p.solvedDialogOpen = false
+	p.solved.Set(false)
 }
 
-func (p *Hanoi) runCode(c *ui.Context) {
+func (p *Hanoi) runCode() {
+	c := ui.Current()
 	p.game.Reset()
 	p.resetView()
 	if err := xgo.RunCode(p.codeBuf.Buffer.String()); err != nil {
 		c.Toast(err.Error())
 	}
-	c.Invalidate()
+	p.bump()
 }

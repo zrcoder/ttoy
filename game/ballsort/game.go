@@ -3,7 +3,7 @@ package ballsort
 import (
 	"math/rand/v2"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 const (
@@ -15,7 +15,7 @@ type Game struct {
 	Bottles          []*Bottle
 	ShiftBall        *Ball
 	DoneBottlesCount int
-	colors           []ui.Color
+	colors           []s.Color
 	levelIndex       int
 	levels           []Level
 	rand             *rand.Rand
@@ -35,7 +35,7 @@ type Bottle struct {
 
 type Ball struct {
 	BottleIndex int
-	Color       ui.Color
+	Color       s.Color
 }
 
 type EventData struct {
@@ -51,20 +51,20 @@ type EventData struct {
 // BlackBall and WhiteBall are the palette's colors the view paints with
 // a texture.
 var (
-	BlackBall = ui.Color{R: 28, G: 28, B: 28, A: 255}
-	WhiteBall = ui.Color{R: 248, G: 248, B: 248, A: 255}
+	BlackBall = s.RGBA(28, 28, 28, 255)
+	WhiteBall = s.RGBA(248, 248, 248, 255)
 )
 
 func New() *Game {
 	g := &Game{
-		colors: []ui.Color{
-			{R: 255, G: 0, B: 0, A: 255},
-			{R: 0, G: 128, B: 0, A: 255},
-			{R: 0, G: 0, B: 255, A: 255},
-			{R: 255, G: 255, B: 0, A: 255},
-			{R: 238, G: 130, B: 238, A: 255},
+		colors: []s.Color{
+			s.RGBA(255, 0, 0, 255),
+			s.RGBA(0, 128, 0, 255),
+			s.RGBA(0, 0, 255, 255),
+			s.RGBA(255, 255, 0, 255),
+			s.RGBA(238, 130, 238, 255),
 			BlackBall,
-			{R: 255, G: 165, B: 0, A: 255},
+			s.RGBA(255, 165, 0, 255),
 			WhiteBall,
 		},
 		levels: []Level{

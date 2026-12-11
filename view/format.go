@@ -1,6 +1,7 @@
 package view
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/zrcoder/ttoy/service"
 )
@@ -11,32 +12,35 @@ type Format struct {
 	toml      *DualEditor
 	html      *DualEditor
 	svc       *service.Format
-	activeTab int
+	activeTab *ui.Signal[int]
 }
 
 func NewFormat() *Format {
 	svc := &service.Format{}
 	return &Format{
-		svc:  svc,
-		json: NewDualEditor("json", "json").LeftFn(svc.Json),
-		yaml: NewDualEditor("yaml", "yaml").LeftFn(svc.Yaml),
-		toml: NewDualEditor("toml", "toml").LeftFn(svc.Toml),
-		html: NewDualEditor("html", "html").LeftFn(svc.Html),
+		svc:       svc,
+		activeTab: ui.NewSignal(0),
+		json:      NewDualEditor("json", "json").LeftFn(svc.Json),
+		yaml:      NewDualEditor("yaml", "yaml").LeftFn(svc.Yaml),
+		toml:      NewDualEditor("toml", "toml").LeftFn(svc.Toml),
+		html:      NewDualEditor("html", "html").LeftFn(svc.Html),
 	}
 }
 
-func (p *Format) View(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
-		tabs(c, &p.activeTab, "JSON", "YAML", "TOML", "HTML")
-		switch p.activeTab {
-		case 0:
-			p.json.View(c)
-		case 1:
-			p.yaml.View(c)
-		case 2:
-			p.toml.View(c)
-		default:
-			p.html.View(c)
-		}
+func (p *Format) View() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		tabs(p.activeTab, "JSON", "YAML", "TOML", "HTML")
+		ui.Dynamic(func() {
+			switch p.activeTab.Get() {
+			case 0:
+				p.json.View()
+			case 1:
+				p.yaml.View()
+			case 2:
+				p.toml.View()
+			default:
+				p.html.View()
+			}
+		})
 	})
 }

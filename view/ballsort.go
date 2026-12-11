@@ -1,32 +1,34 @@
 package view
 
 import (
-	"github.com/ELY-Open-Source/CrychicUI/button"
-	"github.com/ELY-Open-Source/CrychicUI/choice"
-	"github.com/ELY-Open-Source/CrychicUI/sound"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/zrcoder/ttoy/game/ballsort"
+	"github.com/zrcoder/ttoy/internal/sound"
 )
 
 type BallSort struct {
-	game             *ballsort.Game
-	levels           []string
-	level            int
-	solvedDialogOpen bool
+	game   *ballsort.Game
+	levels []string
+	level  *ui.Signal[int]
+	rev    *ui.Signal[int]
+	solved *ui.Signal[bool]
 
-	// ballTex paints the palette's black and white, which would else
-	// match the background.
-	ballTex map[ui.Color]*ui.Bitmap
+	ballTex map[s.Color]*ui.Bitmap
 }
 
 func NewBallSort() *BallSort {
-	b := new(BallSort)
-	b.game = ballsort.New()
-	b.ballTex = map[ui.Color]*ui.Bitmap{
+	b := &BallSort{
+		game:   ballsort.New(),
+		level:  ui.NewSignal(0),
+		rev:    ui.NewSignal(0),
+		solved: ui.NewSignal(false),
+	}
+	b.ballTex = map[s.Color]*ui.Bitmap{
 		ballsort.BlackBall: ui.NewBitmap(ballTexture(ballsort.BlackBall)),
 		ballsort.WhiteBall: ui.NewBitmap(ballTexture(ballsort.WhiteBall)),
 	}
-	b.level = b.game.LevelIndex()
+	b.level.Set(b.game.LevelIndex())
 	b.levels = make([]string, len(b.game.Levels()))
 	for i, level := range b.game.Levels() {
 		b.levels[i] = level.Label
@@ -34,120 +36,149 @@ func NewBallSort() *BallSort {
 	return b
 }
 
-func (p *BallSort) View(c *ui.Context) {
-	bottles := p.game.GetBottles()
-	// Covering Reset and level switches: a new game has no dialog.
-	if p.game.IsDone() {
-		ui.Modal(c, &p.solvedDialogOpen, func() {
-			ui.Text(c, "Solved!").Focus().FontSize(18).FontWeight(700).TextColor(c.Theme().Success)
+func (p *BallSort) bump() { p.rev.Set(p.rev.Peek() + 1) }
+
+func (p *BallSort) View() {
+	{
+		first := true
+		ui.Watch(p.solved.Get, func(v, _ bool) {
+			if first {
+				first = false
+				return
+			}
+			if !v {
+				sound.Play(sound.Close)
+			}
 		})
-	} else {
-		p.solvedDialogOpen = false
 	}
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Height(44).Children(func() {
-			ui.Text(c, "Ball Sort").FontSize(20).FontWeight(700)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Row().Style(s.Height(44)).Children(func() {
+			ui.Text("Ball Sort").Style(s.FontSize(20), s.FontWeight(700))
 		})
 
-		ui.Column(c).Fill().Cursor(ui.CursorGrab).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Margin(18, 0, 18, 0).Children(func() {
-				choice.Segments(c, "Levels", p.levels, &p.level).OnChange(func() {
-					p.game.SelectLevel(p.level)
-				})
-				ui.Spacer(c).Width(16)
-				button.Solid(c, "Reset").OnClick(func() {
-					p.game.Reset()
-					c.Invalidate()
-				})
-			})
-			ui.Text(c, p.game.State()).Margin(30, 0)
+		ui.Dynamic(func() {
+			p.rev.Get()
+			p.render()
+		})
+	})
 
-			ui.Column(c).FillWidth().Margin(30, 0).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-				n := len(bottles)
-				ui.Row(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-					for _, bottle := range bottles[0 : n/2] {
-						p.bottleView(c, bottle)
-					}
-				})
-				ui.Row(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-					for _, bottle := range bottles[n/2 : n] {
-						p.bottleView(c, bottle)
-					}
-				})
+	ui.Show(p.solved.Get, func() {
+		ui.Dialog(p.solved, func(panel ui.Element) {
+			panel.Children(func() {
+				ui.Text("Solved!").Style(s.FontSize(18), s.FontWeight(700), s.TextColor(s.Palette.Success))
 			})
 		})
 	})
 }
 
-func (p *BallSort) bottleView(c *ui.Context, b *ballsort.Bottle) {
-	bottle := ui.Column(c).Cursor(ui.CursorGrab).AlignItems(ui.Center).Margin(18, 50).Children(func() {
+func (p *BallSort) render() {
+	bottles := p.game.GetBottles()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Margin(18, 0, 18, 0), s.Align(s.Center), s.Gap(16)).Children(func() {
+			{
+				first := true
+				ui.Watch(p.level.Get, func(v, _ int) {
+					if first {
+						first = false
+						return
+					}
+					sound.Play(sound.Select)
+					p.game.SelectLevel(v)
+					p.solved.Set(false)
+					p.bump()
+				})
+			}
+			ui.Segmented(p.level, p.levels...)
+			solidBtn("Reset", func() {
+				p.game.Reset()
+				p.solved.Set(false)
+				p.bump()
+			})
+		})
+		ui.Text(p.game.State()).Style(s.Margin(30, 0))
+
+		ui.Column().Style(s.Width(s.Fill), s.Margin(30, 0), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+			n := len(bottles)
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+				for _, bottle := range bottles[0 : n/2] {
+					p.bottleView(bottle)
+				}
+			})
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+				for _, bottle := range bottles[n/2 : n] {
+					p.bottleView(bottle)
+				}
+			})
+		})
+	})
+}
+
+func (p *BallSort) bottleView(b *ballsort.Bottle) {
+	bottle := ui.Column().Style(s.Align(s.Center), s.Margin(18, 50)).Children(func() {
 		if b.HasShiftBall() {
-			p.ballView(c, b.ShiftBall)
+			p.ballView(b.ShiftBall)
 		} else {
-			p.ballView(c, nil)
+			p.ballView(nil)
 		}
-		borderColor := ui.RGB(190, 190, 190)
-		borderWidth := []float32{0, 2, 2, 2}
+		borderColor := s.RGB(190, 190, 190)
+		bw := float32(2)
+		bwTop := float32(0)
 		if b.IsDone() {
-			borderColor = c.Theme().Success
-			borderWidth = []float32{2, 2, 2, 2}
+			borderColor = s.Palette.Success
+			bwTop = 2
 		}
-		ui.Column(c).Width(60).Height(168).BorderWidth(borderWidth...).BorderColor(borderColor).Radius(8).AlignItems(ui.Center).Children(func() {
+		ui.Column().Style(s.Width(60), s.Height(168), s.BorderColor(borderColor), s.Radius(8), s.Align(s.Center),
+			s.BorderWidth(bwTop, bw, bw, bw)).Children(func() {
 			for j := ballsort.BottleBallCount - 1; j >= 0; j-- {
-				ui.Spacer(c).Height(2)
+				ui.Spacer().Style(s.Height(2))
 				if j < len(b.Balls) {
-					p.ballView(c, b.Balls[j])
+					p.ballView(b.Balls[j])
 				} else {
-					p.ballView(c, nil)
+					p.ballView(nil)
 				}
 			}
 		})
-		ui.Row(c).Height(24).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Text(c, string(rune('A'+b.Index))).FontSize(14).FontWeight(700).TextColor(c.Theme().TextMuted)
+		ui.Row().Style(s.Height(24), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text(string(rune('A'+b.Index))).Style(s.FontSize(14), s.FontWeight(700), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 	key := ui.KeyA + ui.Key(b.Index)
 	bottle.KeyShortcuts(0, key)
-	if bottle.Clicked() {
-		p.onBottleClick(c, b.Index)
-	}
-	if c.Shortcut(0, key) {
-		p.onBottleClick(c, b.Index)
-	}
+	bottle.OnClick(func() { p.onBottleClick(b.Index) })
+	ui.Shortcut(0, key, func() { p.onBottleClick(b.Index) })
 }
 
-func (p *BallSort) ballView(c *ui.Context, ball *ballsort.Ball) {
-	color := ui.Transparent
-	if ball != nil {
-		if bmp := p.ballTex[ball.Color]; bmp != nil {
-			ui.Image(c, bmp).Width(40).Height(40)
-			return
-		}
-		color = ball.Color
+func (p *BallSort) ballView(ball *ballsort.Ball) {
+	if ball == nil {
+		ui.Box().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(s.Transparent))
+		return
 	}
-	ui.Box(c).Width(40).Height(40).Radius(20).Background(color)
+	if bmp := p.ballTex[ball.Color]; bmp != nil {
+		ui.Image(bmp).Style(s.Width(40), s.Height(40))
+		return
+	}
+	ui.Box().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(ball.Color))
 }
 
-func (p *BallSort) onBottleClick(c *ui.Context, i int) {
+func (p *BallSort) onBottleClick(i int) {
 	if p.game.IsDone() {
 		return
 	}
 	lift := p.game.ShiftBall
 	p.game.SelectBottle(i)
-	// One cue per kind of move, told apart by how ShiftBall moved.
 	switch now := p.game.ShiftBall; {
 	case lift == nil && now != nil:
 		sound.Play(sound.Select)
 	case lift != nil && now == nil:
-		sound.Play(sound.Pop)
+		sound.Play(sound.Tap)
 	case lift != nil:
 		sound.Play(sound.Swipe)
 	default:
-		sound.Play(sound.Tick)
+		sound.Play(sound.Tap)
 	}
-	if !p.solvedDialogOpen && p.game.IsDone() {
+	if p.game.IsDone() {
 		sound.Play(sound.Success)
+		p.solved.Set(true)
 	}
-	p.solvedDialogOpen = p.game.IsDone()
-	c.Invalidate()
+	p.bump()
 }

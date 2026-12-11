@@ -1,6 +1,7 @@
 package view
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/zrcoder/ttoy/service"
 )
@@ -10,11 +11,11 @@ type Convert struct {
 	json2toml *DualEditor
 	yaml2toml *DualEditor
 	svc       *service.Convert
-	activeTab int
+	activeTab *ui.Signal[int]
 }
 
 func NewConvert() *Convert {
-	p := &Convert{svc: &service.Convert{}}
+	p := &Convert{svc: &service.Convert{}, activeTab: ui.NewSignal(0)}
 	p.json2yaml = NewDualEditor("json", "yaml").
 		LeftFn(p.svc.Json2Yaml).RightFn(p.svc.Yaml2Json).RightReadOnly(false)
 	p.json2toml = NewDualEditor("json", "toml").
@@ -24,16 +25,18 @@ func NewConvert() *Convert {
 	return p
 }
 
-func (p *Convert) View(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
-		tabs(c, &p.activeTab, "JSON-YAML", "JSON-TOML", "YAML-TOML")
-		switch p.activeTab {
-		case 0:
-			p.json2yaml.View(c)
-		case 1:
-			p.json2toml.View(c)
-		default:
-			p.yaml2toml.View(c)
-		}
+func (p *Convert) View() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		tabs(p.activeTab, "JSON-YAML", "JSON-TOML", "YAML-TOML")
+		ui.Dynamic(func() {
+			switch p.activeTab.Get() {
+			case 0:
+				p.json2yaml.View()
+			case 1:
+				p.json2toml.View()
+			default:
+				p.yaml2toml.View()
+			}
+		})
 	})
 }

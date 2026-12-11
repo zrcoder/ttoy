@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/ELY-Open-Source/CrychicUI/button"
-	"github.com/ELY-Open-Source/CrychicUI/sound"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/zrcoder/ttoy/game/common"
 	"github.com/zrcoder/ttoy/game/icemagic"
+	"github.com/zrcoder/ttoy/internal/sound"
 )
 
 // IceMagic renders the IceMagic puzzle grid.
@@ -21,23 +21,29 @@ type IceMagic struct {
 	bitmaps map[string]*ui.Bitmap
 	gifs    map[string]*ui.VideoPlayer
 
-	// judged latches that the game over was shown, until the next game.
 	judged   bool
-	diagOpen bool
+	diagOpen *ui.Signal[bool]
+	rev      *ui.Signal[int]
 
-	note int // next move sound, climbing a pentatonic scale
+	note int
 
 	timeline iceTimeline
 }
 
 func NewIceMagic(assertsFS embed.FS) *IceMagic {
-	res := &IceMagic{game: icemagic.New()}
+	res := &IceMagic{
+		game:     icemagic.New(),
+		diagOpen: ui.NewSignal(false),
+		rev:      ui.NewSignal(0),
+	}
 	res.loadBitmaps(assertsFS)
 	res.loadGifs(assertsFS)
 	res.game.SetOnMove(res.onMove)
 	res.timeline.reset(snapshotCells(res.game.Grid()))
 	return res
 }
+
+func (p *IceMagic) bump() { p.rev.Set(p.rev.Peek() + 1) }
 
 func (p *IceMagic) onMove() {
 	p.timeline.push(snapshotCells(p.game.Grid()))
@@ -70,7 +76,6 @@ func (p *IceMagic) loadBitmaps(assertsFS embed.FS) {
 	}
 }
 
-// loadGifs loops the GIF sprites; DecodeBitmap shows only a first frame.
 func (p *IceMagic) loadGifs(assertsFS embed.FS) {
 	p.gifs = make(map[string]*ui.VideoPlayer)
 	for _, k := range []string{"images/icemagic/fire.gif", "images/icemagic/player.gif"} {
@@ -91,58 +96,67 @@ func (p *IceMagic) loadGifs(assertsFS embed.FS) {
 	}
 }
 
-// moveNotes is the C major pentatonic the walk keys climb.
 var moveNotes = [5]float64{523.25, 587.33, 659.25, 783.99, 880}
 
-// moveSfx plays the scale's next note.
 func (p *IceMagic) moveSfx() {
 	sound.PlayNote(moveNotes[p.note])
 	p.note = (p.note + 1) % len(moveNotes)
 }
 
-// magicSfx plays the next note a fifth above itself.
 func (p *IceMagic) magicSfx() {
 	n := moveNotes[p.note]
 	sound.PlayNote(n)
 	sound.PlayNote(n * 1.5)
 }
 
-func (p *IceMagic) View(c *ui.Context) {
-	ui.Row(c).FillWidth().Height(44).Children(func() {
-		ui.Text(c, "IceMagic").FontSize(20).FontWeight(700)
+func (p *IceMagic) View() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(44)).Children(func() {
+		ui.Text("IceMagic").Style(s.FontSize(20), s.FontWeight(700))
 	})
-	ui.Column(c).Fill().AlignItems(ui.Center).Children(func() {
-		p.menu(c)
-		ui.Column(c).Margin(30, 0).Fill().Focus().AlignItems(ui.Center).Children(func() {
-			p.board(c)
-			p.controls(c)
+	ui.Dynamic(func() {
+		p.rev.Get()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center)).Children(func() {
+			p.menu()
+			ui.Column().Style(s.Margin(30, 0), s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center)).Children(func() {
+				p.board()
+				p.controls()
+			})
 		})
+		p.gameOver()
 	})
-	p.gameOver(c)
 }
 
-// gameOver shows a one-title modal on a level's end, closed by Escape, click outside or Enter.
-func (p *IceMagic) gameOver(c *ui.Context) {
-	if !p.diagOpen {
-		return
-	}
-	title, tint := "Level Cleared!", c.Theme().Success
-	if p.game.State() != common.StateSucceed {
-		title, tint = "Burned!", c.Theme().Danger
-	}
-	if ui.Modal(c, &p.diagOpen, func() {
-		panel := ui.Box(c).Focusable().Children(func() { // the modal takes the focus as it opens
-			ui.Text(c, title).FontSize(20).Bold().TextColor(tint)
+func (p *IceMagic) gameOver() {
+	{
+		first := true
+		ui.Watch(p.diagOpen.Get, func(v, _ bool) {
+			if first {
+				first = false
+				return
+			}
+			if !v {
+				sound.Play(sound.Close)
+				p.over()
+				p.bump()
+			}
 		})
-		if panel.Shortcut(0, ui.KeyEnter) {
-			p.diagOpen = false
-			c.Invalidate()
-			p.over()
-		}
-	}).Dismissed() {
-		p.over()
 	}
+	ui.Show(p.diagOpen.Get, func() {
+		title, tint := "Level Cleared!", s.Palette.Success
+		if p.game.State() != common.StateSucceed {
+			title, tint = "Burned!", s.Palette.Danger
+		}
+		ui.Dialog(p.diagOpen, func(panel ui.Element) {
+			panel.Children(func() {
+				ui.Text(title).Style(s.FontSize(20), s.FontWeight(s.Bold), s.TextColor(tint))
+				ui.Button("OK").OnClick(func() {
+					p.diagOpen.Set(false)
+				})
+			})
+		})
+	})
 }
+
 func (p *IceMagic) over() {
 	if p.game.State() == common.StateSucceed {
 		p.nextLevel()
@@ -155,10 +169,10 @@ func (p *IceMagic) pick(ch, lv int) {
 	p.chapterSel, p.levelSel = ch, lv
 	p.game.SelectLevel(ch+1, lv+1)
 	p.timeline.reset(snapshotCells(p.game.Grid()))
-	p.judged, p.diagOpen = false, false
+	p.judged = false
+	p.diagOpen.Set(false)
 }
 
-// nextLevel advances the chapter's levels, then goes to the next chapter's level 1.
 func (p *IceMagic) nextLevel() {
 	chs := p.game.Chapters()
 	if p.levelSel++; p.levelSel < chs[p.chapterSel] {
@@ -171,59 +185,63 @@ func (p *IceMagic) nextLevel() {
 	p.pick(p.chapterSel, 0)
 }
 
-func (p *IceMagic) menu(c *ui.Context) {
+func (p *IceMagic) menu() {
 	chapters := p.game.Chapters()
-
-	ui.Row(c).Margin(30, 0).Children(func() {
-		ui.MenuButton(c, fmt.Sprintf("Chapter %d", p.chapterSel+1), func(m *ui.Menu) {
+	ui.Row().Style(s.Margin(30, 0), s.Gap(18), s.Align(s.Center)).Children(func() {
+		ui.MenuButton(fmt.Sprintf("Chapter %d", p.chapterSel+1), func(m *ui.Menu) {
 			for i := range chapters {
-				if m.Item(fmt.Sprintf("Chapter %d", i+1)).Chosen() {
+				m.Item(fmt.Sprintf("Chapter %d", i+1)).OnClick(func() {
 					if i == p.chapterSel {
 						return
 					}
 					sound.Play(sound.Select)
 					p.pick(i, 0)
-				}
+					p.bump()
+				})
 			}
 		})
-		ui.Spacer(c).Width(18)
-		ui.MenuButton(c, fmt.Sprintf("Level %d", p.levelSel+1), func(m *ui.Menu) {
+		ui.MenuButton(fmt.Sprintf("Level %d", p.levelSel+1), func(m *ui.Menu) {
 			for i := range chapters[p.chapterSel] {
-				if m.Item(fmt.Sprintf("Label %d", i+1)).Chosen() {
+				m.Item(fmt.Sprintf("Level %d", i+1)).OnClick(func() {
 					if i == p.levelSel {
 						return
 					}
 					sound.Play(sound.Select)
 					p.pick(p.chapterSel, i)
-				}
+					p.bump()
+				})
 			}
 		})
-		ui.Spacer(c).Width(18)
-		button.Solid(c, "Reset").OnClick(p.resetBoard)
+		solidBtn("Reset", func() {
+			p.resetBoard()
+			p.bump()
+		})
 	})
 }
 
-func (p *IceMagic) board(c *ui.Context) {
+func (p *IceMagic) board() {
+	c := ui.Current()
 	grid := p.game.Grid()
 	cells, nextAt, playing := p.timeline.present(c.Now(), grid)
 	if len(grid) == 0 {
-		ui.Text(c, "Loading grid...").TextColor(c.Theme().TextMuted)
+		ui.Text("Loading grid...").Style(s.TextColor(s.Palette.TextMuted))
 		return
 	}
-	ui.Column(c).Margin(28, 0).Children(func() {
+	ui.Column().Style(s.Margin(28, 0)).Children(func() {
 		if cells != nil {
 			for _, row := range cells {
-				ui.Row(c).Children(func() {
+				ui.Row().Children(func() {
 					for _, cell := range row {
-						p.cell(c, cell)
+						p.cell(cell)
 					}
 				})
 			}
 		} else {
 			for _, row := range grid {
-				ui.Row(c).Children(func() {
+				ui.Row().Children(func() {
 					for _, sprite := range row {
-						p.cell(c, &sprite.Cell)
+						cell := sprite.Cell
+						p.cell(&cell)
 					}
 				})
 			}
@@ -231,16 +249,18 @@ func (p *IceMagic) board(c *ui.Context) {
 	})
 	if playing {
 		if d := nextAt.Sub(c.Now()); d > 0 {
-			c.After(d)
+			ui.Current().After(d, p.bump)
 		} else {
-			c.AnimationFrame()
+			ui.Current().After(0, p.bump)
 		}
 	}
 	if st := p.game.State(); st == common.StatePlaying {
 		p.judged = false
 	} else if !p.judged && !playing {
-		p.judged, p.diagOpen = true, true
-		if st == common.StateSucceed {
+		p.judged = true
+		done := st == common.StateSucceed
+		ui.Current().Post(func() { p.diagOpen.Set(true) })
+		if done {
 			sound.Play(sound.Success)
 		} else {
 			sound.Play(sound.Error)
@@ -248,22 +268,20 @@ func (p *IceMagic) board(c *ui.Context) {
 	}
 }
 
-func (p *IceMagic) cell(c *ui.Context, cell *icemagic.Cell) {
-	ui.Box(c).Width(34).Height(34).BorderColor(ui.RGB(240, 240, 240)).BorderWidth(
-		b2f(cell.BorderTop),
-		b2f(cell.BorderRight),
-		b2f(cell.BorderBottom),
-		b2f(cell.BorderLeft),
-	).Children(func() {
-		if gif := p.gifs[cell.Image]; gif != nil {
-			ui.Video(c, gif).Fill().Fit(ui.Cover)
-			return
-		}
-		ui.Image(c, p.bitmaps[cell.Image]).Fill().Fit(ui.Cover)
-	})
+func (p *IceMagic) cell(cell *icemagic.Cell) {
+	ui.Box().Style(s.Width(34), s.Height(34), s.BorderColor(s.RGB(240, 240, 240)),
+		s.BorderWidth(b2f(cell.BorderTop), b2f(cell.BorderRight), b2f(cell.BorderBottom), b2f(cell.BorderLeft))).
+		Children(func() {
+			if gif := p.gifs[cell.Image]; gif != nil {
+				ui.Video(gif).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+				return
+			}
+			if bmp := p.bitmaps[cell.Image]; bmp != nil {
+				ui.Image(bmp).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+			}
+		})
 }
 
-// b2f reports a bool border side as a border width.
 func b2f(b bool) float32 {
 	if b {
 		return 0.5
@@ -271,37 +289,36 @@ func b2f(b bool) float32 {
 	return 0
 }
 
-func (p *IceMagic) controls(c *ui.Context) {
-	ui.Row(c).Children(func() {
-		p.controlBtn(c, ui.KeyJ, "J", "arrow-left", func() {
+func (p *IceMagic) controls() {
+	ui.Row().Children(func() {
+		p.controlBtn(ui.KeyJ, "J", "arrow-left", func() {
 			p.moveSfx()
 			p.game.MoveLeft()
 		})
-		p.controlBtn(c, ui.KeyA, "A", "arrow-down-left", func() {
+		p.controlBtn(ui.KeyA, "A", "arrow-down-left", func() {
 			p.magicSfx()
 			p.game.MagicLeft()
 		})
-		p.controlBtn(c, ui.KeyD, "D", "arrow-down-right", func() {
+		p.controlBtn(ui.KeyD, "D", "arrow-down-right", func() {
 			p.magicSfx()
 			p.game.MagicRight()
 		})
-		p.controlBtn(c, ui.KeyL, "L", "arrow-right", func() {
+		p.controlBtn(ui.KeyL, "L", "arrow-right", func() {
 			p.moveSfx()
 			p.game.MoveRight()
 		})
 	})
 }
 
-func (p *IceMagic) controlBtn(c *ui.Context, key ui.Key, label, icon string, action func()) {
+func (p *IceMagic) controlBtn(key ui.Key, label, ic string, action func()) {
 	run := func() {
 		p.timeline.ensureBase(p.game.Grid())
 		action()
+		p.bump()
 	}
-	ui.Column(c).AlignItems(ui.Center).Margin(10).Children(func() {
-		button.IconButton(c, label, icon).OnClick(run)
-		if c.Shortcut(0, key) {
-			run()
-		}
-		ui.Text(c, label).FontSize(12).TextColor(c.Theme().TextMuted)
+	ui.Column().Style(s.Align(s.Center), s.Margin(10)).Children(func() {
+		iconBtn(ic, label, run)
+		ui.Shortcut(0, key, run)
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	})
 }

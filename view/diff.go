@@ -3,29 +3,25 @@ package view
 import (
 	"strings"
 
-	"github.com/ELY-Open-Source/CrychicUI/choice"
-	"github.com/ELY-Open-Source/CrychicUI/code"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/zrcoder/ttoy/internal/sound"
 	"github.com/zrcoder/ttoy/service"
 )
 
 const (
-	modeEdit = iota
-	modeDiff
+	modeEdit = 0
+	modeDiff = 1
 )
 
-// diffTab pairs two editable buffers with a diff viewer over them. The
-// diff viewer's old side is read-only, so Edit shows both buffers as
-// editors and Diff compares them with character-level highlights.
 type diffTab struct {
-	diff       *editor.DiffState
-	oldEd      *editor.State
-	newEd      *editor.State
-	mode       int // 0: Edit, 1: Diff
-	lastMode   int
-	svc        *service.Sort
-	diffSplite bool
+	diff     *editor.DiffState
+	oldEd    *editor.State
+	newEd    *editor.State
+	mode     *ui.Signal[int]
+	lastMode int
+	svc      *service.Sort
 }
 
 func newDiffTab(lang *editor.Language, sortable bool) *diffTab {
@@ -42,11 +38,10 @@ func newDiffTab(lang *editor.Language, sortable bool) *diffTab {
 			Editable: true,
 			Inline:   editor.DiffInlineChar,
 		},
-		oldEd:      &editor.State{Buffer: oldBuf, Indent: editor.IndentDetect},
-		newEd:      &editor.State{Buffer: newBuf, Indent: editor.IndentDetect},
-		mode:       modeEdit,
-		lastMode:   modeEdit,
-		diffSplite: true,
+		oldEd:    &editor.State{Buffer: oldBuf, Indent: editor.IndentDetect},
+		newEd:    &editor.State{Buffer: newBuf, Indent: editor.IndentDetect},
+		mode:     ui.NewSignal(modeEdit),
+		lastMode: modeEdit,
 	}
 	if sortable {
 		t.svc = &service.Sort{}
@@ -54,35 +49,41 @@ func newDiffTab(lang *editor.Language, sortable bool) *diffTab {
 	return t
 }
 
-func (t *diffTab) View(c *ui.Context) {
-	if t.svc != nil && t.mode == modeDiff && t.lastMode == modeEdit {
+func (t *diffTab) View() {
+	c := ui.Current()
+	m := t.mode.Get()
+	if t.svc != nil && m == modeDiff && t.lastMode == modeEdit {
 		if err := t.sort(); err != nil {
-			t.mode = modeEdit
 			c.Toast(err.Error())
+			ui.Current().Post(func() { t.mode.Set(modeEdit) })
+			m = modeEdit
 		}
 	}
+	if m != t.lastMode {
+		sound.Play(sound.Select)
+	}
+	t.lastMode = m
 
-	t.lastMode = t.mode
-
-	ui.Column(c).Fill().Children(func() {
-		choice.Segments(c, "Mode", []string{"Edit", "Diff"}, &t.mode).Margin(18, 0)
-		if t.mode == modeEdit {
-			t.editView(c)
-			return
-		}
-		code.DiffView(c, t.diff, &t.diffSplite, code.DiffViewOptions{}).Fill().Margin(0, 0, 18, 0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Segmented(t.mode, "Edit", "Diff").Style(s.Margin(18, 0), s.AlignSelf(s.Start))
+		ui.Dynamic(func() {
+			if t.mode.Get() == modeEdit {
+				t.editView()
+				return
+			}
+			editor.DiffView(t.diff).Style(s.Width(s.Fill), s.Height(s.Fill), s.Margin(0, 0, 18, 0))
+		})
 	})
 }
 
-func (t *diffTab) editView(c *ui.Context) {
-	ui.Row(c).Fill().Margin(0, 0, 18, 0).Children(func() {
-		code.CodeEditor(c, t.oldEd, code.CodeEditorOptions{}).Fill()
-		ui.Spacer(c).Width(18)
-		code.CodeEditor(c, t.newEd, code.CodeEditorOptions{}).Fill()
+func (t *diffTab) editView() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Margin(0, 0, 18, 0)).Children(func() {
+		editor.View(t.oldEd).Style(s.Width(s.Fill), s.Height(s.Fill))
+		ui.Spacer().Style(s.Width(18))
+		editor.View(t.newEd).Style(s.Width(s.Fill), s.Height(s.Fill))
 	})
 }
 
-// sort formats both texts as JSON so that key order does not diff.
 func (t *diffTab) sort() error {
 	bufs := []*editor.Buffer{t.diff.Old, t.diff.New}
 	texts := make([]string, len(bufs))
@@ -108,23 +109,26 @@ func (t *diffTab) sort() error {
 type Diff struct {
 	text      *diffTab
 	json      *diffTab
-	activeTab int
+	activeTab *ui.Signal[int]
 }
 
 func NewDiff() *Diff {
 	return &Diff{
-		text: newDiffTab(nil, false),
-		json: newDiffTab(editor.LanguageNamed("json"), true),
+		text:      newDiffTab(nil, false),
+		json:      newDiffTab(editor.LanguageNamed("json"), true),
+		activeTab: ui.NewSignal(0),
 	}
 }
 
-func (p *Diff) View(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
-		tabs(c, &p.activeTab, "Text", "JSON")
-		if p.activeTab == 0 {
-			p.text.View(c)
-			return
-		}
-		p.json.View(c)
+func (p *Diff) View() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		tabs(p.activeTab, "Text", "JSON")
+		ui.Dynamic(func() {
+			if p.activeTab.Get() == 0 {
+				p.text.View()
+				return
+			}
+			p.json.View()
+		})
 	})
 }

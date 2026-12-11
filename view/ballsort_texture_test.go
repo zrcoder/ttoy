@@ -3,7 +3,7 @@ package view
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 	"github.com/zrcoder/ttoy/game/ballsort"
 )
 
@@ -20,7 +20,7 @@ func TestBallTextures(t *testing.T) {
 			t.Errorf("color %v unexpectedly textured", color)
 		}
 	}
-	for _, c := range []ui.Color{ballsort.BlackBall, ballsort.WhiteBall} {
+	for _, c := range []s.Color{ballsort.BlackBall, ballsort.WhiteBall} {
 		img := ballTexture(c)
 		b := img.Bounds()
 		if b.Dx() != int(ballSize) || b.Dy() != int(ballSize) {
@@ -37,10 +37,10 @@ func TestBallTextures(t *testing.T) {
 }
 
 // liveColors collects the palette from a live game.
-func liveColors(t *testing.T) []ui.Color {
+func liveColors(t *testing.T) []s.Color {
 	t.Helper()
-	seen := map[ui.Color]bool{}
-	var out []ui.Color
+	seen := map[s.Color]bool{}
+	var out []s.Color
 	for _, bottle := range ballsort.New().GetBottles() {
 		for _, ball := range bottle.Balls {
 			if !seen[ball.Color] {

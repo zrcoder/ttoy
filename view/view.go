@@ -1,10 +1,18 @@
 package view
 
 import (
-	"github.com/ELY-Open-Source/CrychicUI/navigation"
 	"github.com/egoist/mygo/ui"
+	"github.com/zrcoder/ttoy/internal/sound"
 )
 
-func tabs(c *ui.Context, activeTab *int, tabs ...string) {
-	navigation.UnderlineTabs(c, "Format", tabs, activeTab) //.Margin(18)
+func tabs(activeTab *ui.Signal[int], labels ...string) {
+	first := true
+	ui.Watch(activeTab.Get, func(_, _ int) {
+		if first {
+			first = false
+			return
+		}
+		sound.Play(sound.Select)
+	})
+	ui.Tabs(activeTab, labels...)
 }
