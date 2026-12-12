@@ -1,6 +1,7 @@
 package view
 
 import (
+	"github.com/Cyenoch/mygoicons/lucide"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -50,7 +51,7 @@ func (d *DualEditor) View() {
 
 		ui.Column().Style(s.Align(s.Center)).Children(func() {
 			if d.leftFn != nil {
-				iconBtn("arrow-right", "To right", func() {
+				iconBtn(lucide.ArrowRight(), "To right", func() {
 					res, err := d.leftFn(d.Left())
 					if err != nil {
 						c.Toast(err.Error())
@@ -61,7 +62,7 @@ func (d *DualEditor) View() {
 			}
 			ui.Spacer().Style(s.Height(18))
 			if d.rightFn != nil {
-				iconBtn("arrow-left", "To left", func() {
+				iconBtn(lucide.ArrowLeft(), "To left", func() {
 					res, err := d.rightFn(d.Right())
 					if err != nil {
 						c.Toast(err.Error())

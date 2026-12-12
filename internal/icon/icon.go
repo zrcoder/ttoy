@@ -1,53 +1,54 @@
-// Package icon embeds the Lucide icons the app uses, parsed on first use.
 package icon
 
 import (
-	"embed"
-	"strings"
-	"sync"
-
+	"github.com/Cyenoch/mygoicons/lucide"
 	"github.com/egoist/mygo/ui"
 )
 
-//go:embed svg/*.svg
-var files embed.FS
-
-var (
-	mu          sync.Mutex
-	cache       = map[string]*ui.SVG{}
-	filledCache = map[string]*ui.SVG{}
-)
-
-func parse(name string, filled bool) *ui.SVG {
-	c := cache
-	if filled {
-		c = filledCache
-	}
-	if s, ok := c[name]; ok {
-		return s
-	}
-	data, err := files.ReadFile("svg/" + name + ".svg")
-	if err != nil {
-		panic("icon: no icon " + name)
-	}
-	if filled {
-		data = []byte(strings.Replace(string(data), `fill="none"`, `fill="currentColor"`, 1))
-	}
-	s := ui.MustParseSVG(data)
-	c[name] = s
-	return s
-}
-
 // Must returns the icon named name; it panics when missing.
 func Must(name string) *ui.SVG {
-	mu.Lock()
-	defer mu.Unlock()
-	return parse(name, false)
-}
-
-// Filled returns a filled Lucide icon by name.
-func Filled(name string) *ui.SVG {
-	mu.Lock()
-	defer mu.Unlock()
-	return parse(name, true)
+	switch name {
+	case "arrow-left":
+		return lucide.ArrowLeft()
+	case "arrow-right":
+		return lucide.ArrowRight()
+	case "braces":
+		return lucide.Braces()
+	case "chevron-down":
+		return lucide.ChevronDown()
+	case "chevron-right":
+		return lucide.ChevronRight()
+	case "chevrons-down-up":
+		return lucide.ChevronsDownUp()
+	case "chevrons-up-down":
+		return lucide.ChevronsUpDown()
+	case "code":
+		return lucide.Code()
+	case "cog":
+		return lucide.Cog()
+	case "database-zap":
+		return lucide.DatabaseZap()
+	case "dice-6":
+		return lucide.Dice6()
+	case "fold-horizontal":
+		return lucide.FoldHorizontal()
+	case "home":
+		return lucide.House()
+	case "moon":
+		return lucide.Moon()
+	case "radio-tower":
+		return lucide.RadioTower()
+	case "refresh-ccw":
+		return lucide.RefreshCcw()
+	case "snowflake":
+		return lucide.Snowflake()
+	case "sparkles":
+		return lucide.Sparkles()
+	case "sun":
+		return lucide.Sun()
+	case "wand-sparkles":
+		return lucide.WandSparkles()
+	default:
+		panic("icon: no icon " + name)
+	}
 }

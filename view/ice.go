@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/Cyenoch/mygoicons/lucide"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/zrcoder/ttoy/game/common"
@@ -291,26 +292,26 @@ func b2f(b bool) float32 {
 
 func (p *IceMagic) controls() {
 	ui.Row().Children(func() {
-		p.controlBtn(ui.KeyJ, "J", "arrow-left", func() {
+		p.controlBtn(ui.KeyJ, "J", lucide.ArrowLeft(), func() {
 			p.moveSfx()
 			p.game.MoveLeft()
 		})
-		p.controlBtn(ui.KeyA, "A", "arrow-down-left", func() {
+		p.controlBtn(ui.KeyA, "A", lucide.ArrowDownLeft(), func() {
 			p.magicSfx()
 			p.game.MagicLeft()
 		})
-		p.controlBtn(ui.KeyD, "D", "arrow-down-right", func() {
+		p.controlBtn(ui.KeyD, "D", lucide.ArrowDownRight(), func() {
 			p.magicSfx()
 			p.game.MagicRight()
 		})
-		p.controlBtn(ui.KeyL, "L", "arrow-right", func() {
+		p.controlBtn(ui.KeyL, "L", lucide.ArrowRight(), func() {
 			p.moveSfx()
 			p.game.MoveRight()
 		})
 	})
 }
 
-func (p *IceMagic) controlBtn(key ui.Key, label, ic string, action func()) {
+func (p *IceMagic) controlBtn(key ui.Key, label string, ic *ui.SVG, action func()) {
 	run := func() {
 		p.timeline.ensureBase(p.game.Grid())
 		action()

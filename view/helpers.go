@@ -3,11 +3,10 @@ package view
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/zrcoder/ttoy/internal/icon"
 	"github.com/zrcoder/ttoy/internal/sound"
 )
 
-func iconBtn(name, label string, onClick func()) {
+func iconBtn(icon *ui.SVG, label string, onClick func()) {
 	ui.ButtonBase().Label(label).Tooltip(label).
 		Style(s.Padding(6), s.Radius(999), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Background(s.Palette.Surface), s.Hover(s.Background(s.Palette.SurfaceHover))).
@@ -18,7 +17,7 @@ func iconBtn(name, label string, onClick func()) {
 			}
 		}).
 		Children(func() {
-			ui.Icon(icon.Must(name)).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Text))
+			ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Text))
 		})
 }
 

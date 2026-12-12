@@ -12,6 +12,10 @@ var app = New()
 func main() {
 	log.SetFlags(log.Lshortfile)
 
+	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+		{Role: mygo.RoleAppMenu},
+	}))
+
 	mygo.App.WhenReady(func() {
 		app.themeDark.Set(mygo.Theme.IsDark())
 		mygo.NewWindow(mygo.WindowOptions{

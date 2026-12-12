@@ -3,7 +3,7 @@ package main
 import (
 	"embed"
 
-	"github.com/zrcoder/ttoy/internal/icon"
+	"github.com/Cyenoch/mygoicons/lucide"
 	"github.com/zrcoder/ttoy/internal/sound"
 	"github.com/zrcoder/ttoy/view"
 
@@ -22,6 +22,7 @@ const (
 	KeyEncode   = "codec"
 	KeyGenerate = "gen"
 	KeyDiff     = "diff"
+	KeyJSON     = "json"
 	KeyIce      = "icemagic"
 	KeyBall     = "ballsort"
 	KeyHanoi    = "hanoi"
@@ -39,6 +40,7 @@ type Ttoy struct {
 	format   *view.Format
 	generate *view.Generate
 	diff     *view.Diff
+	json     *view.JSONViewer
 	ballSort *view.BallSort
 	hanoi    *view.Hanoi
 	iceMagic *view.IceMagic
@@ -54,6 +56,7 @@ func New() *Ttoy {
 		format:      view.NewFormat(),
 		generate:    view.NewGenerate(),
 		diff:        view.NewDiff(),
+		json:        view.NewJSONViewer(),
 		ballSort:    view.NewBallSort(),
 		hanoi:       view.NewHanoi(),
 		iceMagic:    view.NewIceMagic(assertsFS),
@@ -97,18 +100,19 @@ func (t *Ttoy) watchSound() {
 func (t *Ttoy) nav() {
 	ui.Column().Key("nav").Style(s.Width(240), s.Height(s.Fill)).Children(func() {
 		ui.Sidebar(t.navSelected, func() {
-			ui.SidebarItem(KeyHome, icon.Must("home"), "Home")
+			ui.SidebarItem(KeyHome, lucide.House(), "Home")
 			ui.SidebarSection("Tools", nil, func() {
-				ui.SidebarItem(KeyFormat, icon.Must("cog"), "Format")
-				ui.SidebarItem(KeyConvert, icon.Must("code"), "Convert")
-				ui.SidebarItem(KeyEncode, icon.Must("refresh-ccw"), "Encode")
-				ui.SidebarItem(KeyGenerate, icon.Must("sparkles"), "Generate")
-				ui.SidebarItem(KeyDiff, icon.Must("database-zap"), "Diff")
+				ui.SidebarItem(KeyFormat, lucide.Cog(), "Format")
+				ui.SidebarItem(KeyConvert, lucide.Code(), "Convert")
+				ui.SidebarItem(KeyEncode, lucide.RefreshCcw(), "Encode")
+				ui.SidebarItem(KeyGenerate, lucide.Sparkles(), "Generate")
+				ui.SidebarItem(KeyDiff, lucide.DatabaseZap(), "Diff")
+				ui.SidebarItem(KeyJSON, lucide.Braces(), "JSON")
 			})
 			ui.SidebarSection("Games", nil, func() {
-				ui.SidebarItem(KeyIce, icon.Must("snowflake"), "IceMagic")
-				ui.SidebarItem(KeyBall, icon.Must("dice-6"), "BallSort")
-				ui.SidebarItem(KeyHanoi, icon.Must("radio-tower"), "Hanoi")
+				ui.SidebarItem(KeyIce, lucide.Snowflake(), "IceMagic")
+				ui.SidebarItem(KeyBall, lucide.Dice6(), "BallSort")
+				ui.SidebarItem(KeyHanoi, lucide.RadioTower(), "Hanoi")
 			})
 		}).Style(s.Width(s.Fill), s.Height(s.Fill))
 
@@ -128,8 +132,8 @@ func (t *Ttoy) nav() {
 				}).
 				Children(func() {
 					ui.Show(t.themeDark.Get,
-						func() { ui.Icon(icon.Must("moon")).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Text)) },
-						func() { ui.Icon(icon.Must("sun")).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Text)) },
+						func() { ui.Icon(lucide.Moon()).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Text)) },
+						func() { ui.Icon(lucide.Sun()).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Text)) },
 					)
 				})
 			ui.Spacer()
@@ -154,6 +158,8 @@ func (t *Ttoy) content() {
 				t.generate.View()
 			case KeyDiff:
 				t.diff.View()
+			case KeyJSON:
+				t.json.View()
 			case KeyIce:
 				t.iceMagic.View()
 			case KeyBall:
