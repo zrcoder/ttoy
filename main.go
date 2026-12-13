@@ -14,6 +14,13 @@ func main() {
 
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
+		{
+			Label: "Window",
+			Submenu: []*mygo.MenuItem{
+				{ID: "mode-tools", Label: "Tools", Type: mygo.MenuItemRadio, Checked: true, Click: func(*mygo.MenuItem, *mygo.Window) { app.setMode(ModeTools) }},
+				{ID: "mode-games", Label: "Games", Type: mygo.MenuItemRadio, Click: func(*mygo.MenuItem, *mygo.Window) { app.setMode(ModeGames) }},
+			},
+		},
 	}))
 
 	mygo.App.WhenReady(func() {

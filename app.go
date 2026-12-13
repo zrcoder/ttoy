@@ -16,7 +16,6 @@ import (
 var assertsFS embed.FS
 
 const (
-	KeyHome     = "home"
 	KeyFormat   = "fmt"
 	KeyConvert  = "cvt"
 	KeyEncode   = "codec"
@@ -26,11 +25,15 @@ const (
 	KeyIce      = "icemagic"
 	KeyBall     = "ballsort"
 	KeyHanoi    = "hanoi"
+
+	ModeTools = "tools"
+	ModeGames = "games"
 )
 
 // Ttoy is the application model.
 type Ttoy struct {
 	navSelected  *ui.Signal[string]
+	mode         *ui.Signal[string]
 	soundOn      *ui.Signal[bool]
 	themeDark    *ui.Signal[bool]
 	soundWatched bool
@@ -48,7 +51,8 @@ type Ttoy struct {
 
 func New() *Ttoy {
 	return &Ttoy{
-		navSelected: ui.NewSignal(KeyHome),
+		navSelected: ui.NewSignal(KeyFormat),
+		mode:        ui.NewSignal(ModeTools),
 		soundOn:     ui.NewSignal(true),
 		themeDark:   ui.NewSignal(false),
 		convert:     view.NewConvert(),
@@ -60,6 +64,19 @@ func New() *Ttoy {
 		ballSort:    view.NewBallSort(),
 		hanoi:       view.NewHanoi(),
 		iceMagic:    view.NewIceMagic(assertsFS),
+	}
+}
+
+func (t *Ttoy) setMode(m string) {
+	if t.mode.Peek() == m {
+		return
+	}
+	t.mode.Set(m)
+	switch m {
+	case ModeGames:
+		t.navSelected.Set(KeyIce)
+	default:
+		t.navSelected.Set(KeyFormat)
 	}
 }
 
@@ -100,19 +117,20 @@ func (t *Ttoy) watchSound() {
 func (t *Ttoy) nav() {
 	ui.Column().Key("nav").Style(s.Width(240), s.Height(s.Fill)).Children(func() {
 		ui.Sidebar(t.navSelected, func() {
-			ui.SidebarItem(KeyHome, lucide.House(), "Home")
-			ui.SidebarSection("Tools", nil, func() {
-				ui.SidebarItem(KeyFormat, lucide.Cog(), "Format")
-				ui.SidebarItem(KeyConvert, lucide.Code(), "Convert")
-				ui.SidebarItem(KeyEncode, lucide.RefreshCcw(), "Encode")
-				ui.SidebarItem(KeyGenerate, lucide.Sparkles(), "Generate")
-				ui.SidebarItem(KeyDiff, lucide.DatabaseZap(), "Diff")
-				ui.SidebarItem(KeyJSON, lucide.Braces(), "JSON")
-			})
-			ui.SidebarSection("Games", nil, func() {
-				ui.SidebarItem(KeyIce, lucide.Snowflake(), "IceMagic")
-				ui.SidebarItem(KeyBall, lucide.Dice6(), "BallSort")
-				ui.SidebarItem(KeyHanoi, lucide.RadioTower(), "Hanoi")
+			ui.Dynamic(func() {
+				switch t.mode.Get() {
+				case ModeGames:
+					ui.SidebarItem(KeyIce, lucide.Snowflake(), "IceMagic")
+					ui.SidebarItem(KeyBall, lucide.Dice6(), "BallSort")
+					ui.SidebarItem(KeyHanoi, lucide.RadioTower(), "Hanoi")
+				default:
+					ui.SidebarItem(KeyFormat, lucide.Cog(), "Format")
+					ui.SidebarItem(KeyConvert, lucide.Code(), "Convert")
+					ui.SidebarItem(KeyEncode, lucide.RefreshCcw(), "Encode")
+					ui.SidebarItem(KeyGenerate, lucide.Sparkles(), "Generate")
+					ui.SidebarItem(KeyDiff, lucide.DatabaseZap(), "Diff")
+					ui.SidebarItem(KeyJSON, lucide.Braces(), "JSON")
+				}
 			})
 		}).Style(s.Width(s.Fill), s.Height(s.Fill))
 
@@ -146,8 +164,6 @@ func (t *Ttoy) content() {
 	ui.Box().Key("content").Style(s.Margin(18), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Dynamic(func() {
 			switch t.navSelected.Get() {
-			case KeyHome:
-				t.home()
 			case KeyFormat:
 				t.format.View()
 			case KeyConvert:
@@ -168,12 +184,5 @@ func (t *Ttoy) content() {
 				t.hanoi.View()
 			}
 		})
-	})
-}
-
-func (t *Ttoy) home() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Text("TToy").Style(s.FontSize(32), s.FontWeight(800), s.TextColor(s.Palette.TextMuted))
-		ui.Text("My dev tools and games.").Style(s.FontSize(16), s.TextColor(s.Palette.TextMuted), s.Margin(8, 0, 0, 0))
 	})
 }
