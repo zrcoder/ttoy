@@ -11,7 +11,7 @@ require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Cyenoch/mygoicons v0.4.0
 	github.com/common-nighthawk/go-figure v0.0.0-20210622060536-734e95fb86be
-	github.com/egoist/mygo v1.0.0-beta.11
+	github.com/egoist/mygo v1.0.0-beta.13
 	github.com/goplus/ixgo v1.2.11
 	go.yaml.in/yaml/v4 v4.0.0
 )
