@@ -84,7 +84,7 @@ func (v *JSONViewer) View() {
 				iconBtn(icon.Must("chevrons-down-up"), "Collapse all", func() { v.collapseAll(); v.bump() })
 				iconBtn(icon.Must("chevrons-up-down"), "Expand all", func() { v.expandAll(); v.bump() })
 			})
-			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8), s.Background(s.Palette.Surface),s.Margin(0,18,18, 0)).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8), s.Background(s.Palette.Surface), s.Margin(0, 18, 18, 0)).Children(func() {
 				ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 					ui.Dynamic(func() {
 						v.rev.Get()
